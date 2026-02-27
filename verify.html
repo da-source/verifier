@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crash Game - Provably Fair Verification</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      margin: 0; padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-dark: #0a0a0f;
+      --bg-panel: #12121a;
+      --bg-card: #1a1a2e;
+      --neon-green: #00ff88;
+      --neon-pink: #ff0066;
+      --neon-blue: #00d4ff;
+      --neon-cyan: #00d4ff;
+      --text-dim: #8a8a9a;
+      --text-light: #e0e0e0;
+      --border: rgba(255, 255, 255, 0.08);
+      --neon-green-rgb: 0, 255, 136;
+      --neon-pink-rgb: 255, 0, 102;
+      --neon-blue-rgb: 0, 212, 255;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg-dark);
+      color: var(--text-light);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.8rem;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, var(--neon-green), var(--neon-blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      margin-bottom: 40px;
+      text-align: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+    }
+
+    /* Sections */
+    .section {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .section h2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1rem;
+      color: var(--neon-cyan);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section h2 .badge {
+      font-size: 0.65rem;
+      background: rgba(var(--neon-green-rgb), 0.15);
+      color: var(--neon-green);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Form */
+    .field {
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    .field input, .field textarea {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-light);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .field input:focus, .field textarea:focus {
+      border-color: var(--neon-cyan);
+    }
+
+    .field input::placeholder, .field textarea::placeholder {
+      color: rgba(138, 138, 154, 0.5);
+    }
+
+    .field .hint {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 28px;
+      border: none;
+      border-radius: 8px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      width: 100%;
+    }
+
+    .btn-verify {
+      background: linear-gradient(135deg, var(--neon-green), #00cc6a);
+      color: var(--bg-dark);
+    }
+
+    .btn-verify:hover {
+      box-shadow: 0 0 25px rgba(var(--neon-green-rgb), 0.5);
+      transform: translateY(-1px);
+    }
+
+    /* Results */
+    .result {
+      display: none;
+      margin-top: 20px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .result.visible { display: block; }
+
+    .result-header {
+      padding: 14px 18px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .result-header.pass {
+      background: rgba(var(--neon-green-rgb), 0.12);
+      color: var(--neon-green);
+      border: 1px solid rgba(var(--neon-green-rgb), 0.25);
+      border-bottom: none;
+      border-radius: 10px 10px 0 0;
+    }
+
+    .result-header.fail {
+      background: rgba(var(--neon-pink-rgb), 0.12);
+      color: var(--neon-pink);
+      border: 1px solid rgba(var(--neon-pink-rgb), 0.25);
+      border-bottom: none;
+      border-radius: 10px 10px 0 0;
+    }
+
+    .result-body {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+      padding: 16px 18px;
+    }
+
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+
+    .result-row:last-child { border-bottom: none; }
+
+    .result-label {
+      color: var(--text-dim);
+      flex-shrink: 0;
+      margin-right: 16px;
+    }
+
+    .result-value {
+      color: var(--text-light);
+      word-break: break-all;
+      text-align: right;
+      max-width: 65%;
+    }
+
+    .result-value.pass { color: var(--neon-green); }
+    .result-value.fail { color: var(--neon-pink); }
+    .result-value.hash { font-size: 0.7rem; }
+    .result-value.crash {
+      font-size: 1.3rem;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+    }
+
+    /* Formula / How it works */
+    .formula-box {
+      background: var(--bg-dark);
+      padding: 16px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      line-height: 1.9;
+      color: var(--neon-green);
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+
+    .step {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(var(--neon-blue-rgb), 0.15);
+      color: var(--neon-blue);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .step-text {
+      font-size: 0.85rem;
+      line-height: 1.6;
+      padding-top: 3px;
+    }
+
+    .step-text strong {
+      color: var(--neon-green);
+    }
+
+    .note {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      line-height: 1.6;
+      margin-top: 12px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    /* Source code link */
+    .source-link {
+      text-align: center;
+      margin-top: 12px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .source-link a {
+      color: var(--neon-cyan);
+      text-decoration: none;
+    }
+
+    .source-link a:hover {
+      text-decoration: underline;
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      h1 { font-size: 1.3rem; }
+      .row { grid-template-columns: 1fr; }
+      .section { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>PROVABLY FAIR VERIFICATION</h1>
+  <p class="subtitle">
+    Independently verify any round's crash point. This page runs entirely in your browser — no server calls.
+  </p>
+
+  <div class="container">
+
+    <!-- VERIFY CRASH POINT -->
+    <div class="section">
+      <h2>VERIFY CRASH POINT <span class="badge">ROUND CHECK</span></h2>
+
+      <div class="field">
+        <label>Server Seed (revealed after round)</label>
+        <input type="text" id="serverSeed" placeholder="e.g. a1b2c3d4e5f6...">
+      </div>
+
+      <div class="field">
+        <label>Player Seeds (one per line: playerId:seed)</label>
+        <textarea id="playerSeeds" placeholder="e.g. player123:a1b2c3d4...&#10;player456:f6e5d4c3..."></textarea>
+        <div class="hint">Each line should be playerId:clientSeed. Seeds are sorted alphabetically before hashing.</div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>Server Seed Hash (shown before round)</label>
+          <input type="text" id="serverSeedHash" placeholder="e.g. 7a23b9f0...">
+        </div>
+        <div class="field">
+          <label>Claimed Crash Point</label>
+          <input type="text" id="claimedCrash" placeholder="e.g. 2.50">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Previous Server Seed (optional — for chain verification)</label>
+        <input type="text" id="previousServerSeed" placeholder="e.g. b2c3d4e5f6a1... (the seed revealed in the round before this one)">
+      </div>
+
+      <div class="field">
+        <label>Terminal Hash (optional — for game #0 chain anchor verification)</label>
+        <input type="text" id="terminalHash" placeholder="e.g. fae5dd4c... (published once, same for all rooms)">
+        <div class="hint">For the very first game (#0), there is no previous seed. Instead, verify that SHA-256(server seed) matches this terminal hash.</div>
+      </div>
+
+      <button class="btn btn-verify" onclick="verifyCrashPoint()">VERIFY CRASH POINT</button>
+
+      <div class="result" id="crashResult"></div>
+    </div>
+
+    <!-- HOW IT WORKS -->
+    <div class="section">
+      <h2>HOW IT WORKS</h2>
+
+      <div class="step">
+        <span class="step-num">1</span>
+        <div class="step-text">
+          <strong>Hash chain:</strong> A single global chain of 10 million seeds is pre-generated and stored on disk, shared across all rooms. Every round gets a unique game number.
+          The terminal hash is published once so the entire chain can be verified backwards.
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="step-num">2</span>
+        <div class="step-text">
+          <strong>Server seed:</strong> Each round uses the next seed from the chain (in reverse order). Its hash
+          <code>SHA256(serverSeed)</code> is published before betting opens as a commitment.
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="step-num">3</span>
+        <div class="step-text">
+          <strong>Player seeds:</strong> Every player submits their own random client seed with their bet.
+          After betting closes, all player seeds are published. The crash point depends on every participant.
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="step-num">4</span>
+        <div class="step-text">
+          <strong>Crash point:</strong> Computed from <code>SHA-256(serverSeed|sortedSeed1|sortedSeed2|...)</code>.
+          Seeds are sorted alphabetically and joined with <code>|</code> pipes.
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="step-num">5</span>
+        <div class="step-text">
+          <strong>After crash:</strong> The server seed is revealed. You can verify:
+          (a) the hash commitment matches, (b) the chain links to the previous round's seed,
+          and (c) the crash point was computed correctly.
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <h2>CRASH POINT FORMULA</h2>
+
+      <div class="formula-box">
+        <code>
+          seeds = sort(playerSeed1, playerSeed2, ...)<br>
+          hash = SHA256(serverSeed|seed1|seed2|...)<br>
+          h = parseInt(hash[0..12], 16) &nbsp; <span style="color: var(--text-dim);">// first 52 bits</span><br>
+          e = 2<sup>52</sup><br>
+          <br>
+          crash = floor(e / (e - h) * 100) / 100<br>
+          crash = min(crash, 20) &nbsp; <span style="color: var(--text-dim);">// max cap</span>
+        </code>
+      </div>
+
+      <p class="note">
+        0% house edge — fair odds: P(crash &ge; Nx) = 1/N. For example, 50% chance of 2x, 10% chance of 10x, 5% chance of 20x (max cap).
+        Platform takes 0%. From the 10% rake, 5% goes to the room creator and 5% funds the daily prize pool.
+      </p>
+    </div>
+
+    <p class="source-link">
+      This page runs entirely client-side using the Web Crypto API. No data is sent anywhere.<br>
+      View source to audit the verification logic.
+    </p>
+
+  </div>
+
+  <script>
+    // =============================================
+    // PROVABLY FAIR VERIFICATION — STANDALONE
+    // Hash Chain + Player Seeds + SHA-256
+    // This code is the complete, auditable verification
+    // logic. It uses only the browser's Web Crypto API.
+    // =============================================
+
+    const MAX_CRASH_POINT = 20;
+
+    /**
+     * SHA-256 hash of a string
+     * @param {string} message
+     * @returns {Promise<string>} hex-encoded hash
+     */
+    async function sha256(message) {
+      const data = new TextEncoder().encode(message);
+      const buffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    /**
+     * SHA-256 hash of a hex seed's raw bytes (not the hex string text).
+     * Used for hash chain linkage verification, since the chain file is
+     * generated with raw-byte SHA256: seed[i] = SHA256(seed[i-1] as bytes).
+     * @param {string} hexSeed - hex-encoded seed
+     * @returns {Promise<string>} hex-encoded hash
+     */
+    async function sha256Bytes(hexSeed) {
+      const bytes = new Uint8Array(hexSeed.match(/.{2}/g).map(b => parseInt(b, 16)));
+      const buffer = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(buffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    /**
+     * Compute crash point from server seed and player seeds.
+     * This is the exact same formula used by the server.
+     *
+     * @param {string} serverSeed
+     * @param {string[]} clientSeeds - Array of client seed strings (already sorted)
+     * @returns {Promise<{crashPoint: number, combinedHash: string}>}
+     */
+    async function computeCrashPoint(serverSeed, clientSeeds) {
+      // Pipe-delimited: serverSeed|seed1|seed2|...
+      const combined = [serverSeed, ...clientSeeds].join('|');
+      const combinedHash = await sha256(combined);
+
+      // First 13 hex chars = 52 bits
+      const h = parseInt(combinedHash.substring(0, 13), 16);
+      const e = Math.pow(2, 52);
+
+      const crashFloat = e / (e - h);
+      const crashPoint = Math.min(Math.floor(crashFloat * 100) / 100, MAX_CRASH_POINT);
+
+      return { crashPoint, combinedHash };
+    }
+
+    /**
+     * Parse player seeds from textarea (one per line: playerId:seed)
+     * @param {string} text
+     * @returns {string[]} sorted client seeds
+     */
+    function parsePlayerSeeds(text) {
+      return text
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line.length > 0)
+        .map(line => {
+          const colonIdx = line.indexOf(':');
+          if (colonIdx > 0) {
+            return line.substring(colonIdx + 1).trim().toLowerCase();
+          }
+          return line.toLowerCase();
+        })
+        .sort();
+    }
+
+    // =============================================
+    // UI HANDLERS
+    // =============================================
+
+    function showResult(elementId, pass, headerText, rows) {
+      const el = document.getElementById(elementId);
+      el.className = 'result visible';
+
+      let html = `<div class="result-header ${pass ? 'pass' : 'fail'}">${headerText}</div>`;
+      html += '<div class="result-body">';
+      for (const row of rows) {
+        const cls = row.class || '';
+        html += `
+          <div class="result-row">
+            <span class="result-label">${row.label}</span>
+            <span class="result-value ${cls}">${row.value}</span>
+          </div>`;
+      }
+      html += '</div>';
+      el.innerHTML = html;
+    }
+
+    async function verifyCrashPoint() {
+      const serverSeed = document.getElementById('serverSeed').value.trim();
+      const playerSeedsText = document.getElementById('playerSeeds').value.trim();
+      const serverSeedHash = document.getElementById('serverSeedHash').value.trim();
+      const claimedStr = document.getElementById('claimedCrash').value.trim();
+      const previousServerSeed = document.getElementById('previousServerSeed').value.trim();
+      const terminalHash = document.getElementById('terminalHash').value.trim();
+
+      if (!serverSeed || !playerSeedsText || !serverSeedHash || !claimedStr) {
+        showResult('crashResult', false, 'MISSING INPUT', [
+          { label: 'Error', value: 'Required fields: server seed, player seeds, server seed hash, and claimed crash point.', class: 'fail' }
+        ]);
+        return;
+      }
+
+      const sortedSeeds = parsePlayerSeeds(playerSeedsText);
+      if (sortedSeeds.length === 0) {
+        showResult('crashResult', false, 'MISSING INPUT', [
+          { label: 'Error', value: 'At least one player seed is required. Format: playerId:seed (one per line).', class: 'fail' }
+        ]);
+        return;
+      }
+
+      const { crashPoint, combinedHash } = await computeCrashPoint(serverSeed, sortedSeeds);
+      const computedHash = await sha256(serverSeed);
+
+      const rows = [];
+      let allPass = true;
+
+      // 1. Hash commitment check
+      const hashMatch = computedHash === serverSeedHash;
+      if (!hashMatch) allPass = false;
+      rows.push({
+        label: 'Hash Check',
+        value: hashMatch ? 'PASS — SHA256(serverSeed) matches hash' : 'FAIL — hash mismatch, seed may have been tampered with',
+        class: hashMatch ? 'pass' : 'fail'
+      });
+
+      // 2. Chain linkage check
+      if (previousServerSeed) {
+        // Normal chain link: SHA256 of raw bytes must match previous seed
+        // (raw-byte SHA256 because chain file uses seed[i] = SHA256(seed[i-1] as bytes))
+        const chainHash = await sha256Bytes(serverSeed);
+        const chainMatch = chainHash === previousServerSeed;
+        if (!chainMatch) allPass = false;
+        rows.push({
+          label: 'Chain Link',
+          value: chainMatch
+            ? 'PASS — SHA256(raw bytes of seed) = previous round\'s seed'
+            : 'FAIL — chain link broken',
+          class: chainMatch ? 'pass' : 'fail'
+        });
+      } else if (terminalHash) {
+        // Game #0: no previous seed, verify against terminal hash instead
+        // Terminal hash was computed as SHA256 of the hex string (not raw bytes)
+        const terminalMatch = computedHash === terminalHash;
+        if (!terminalMatch) allPass = false;
+        rows.push({
+          label: 'Chain Anchor',
+          value: terminalMatch
+            ? 'PASS — SHA256(seed) = terminal hash (game #0 verified)'
+            : 'FAIL — seed does not match terminal hash',
+          class: terminalMatch ? 'pass' : 'fail'
+        });
+      } else {
+        rows.push({
+          label: 'Chain Link',
+          value: 'SKIPPED — no previous server seed or terminal hash provided',
+          class: ''
+        });
+      }
+
+      // 3. Crash point
+      rows.push({ label: 'Computed Crash', value: crashPoint.toFixed(2) + 'x', class: 'crash' });
+
+      // 4. Claimed crash check
+      const claimed = parseFloat(claimedStr);
+      const crashMatch = Math.abs(crashPoint - claimed) < 0.01;
+      if (!crashMatch) allPass = false;
+      rows.push({
+        label: 'Claimed Crash',
+        value: claimed.toFixed(2) + 'x',
+        class: ''
+      });
+      rows.push({
+        label: 'Crash Match',
+        value: crashMatch ? 'PASS — crash point verified' : 'FAIL — crash point mismatch',
+        class: crashMatch ? 'pass' : 'fail'
+      });
+
+      // Details
+      rows.push({ label: 'Combined Hash', value: combinedHash, class: 'hash' });
+      rows.push({ label: 'SHA256(seed)', value: computedHash, class: 'hash' });
+      rows.push({ label: 'Player Seeds (sorted)', value: sortedSeeds.join(', '), class: 'hash' });
+      rows.push({ label: 'h (first 52 bits)', value: parseInt(combinedHash.substring(0, 13), 16).toString(), class: '' });
+
+      const header = allPass ? 'VERIFICATION PASSED' : 'VERIFICATION FAILED';
+      showResult('crashResult', allPass, header, rows);
+    }
+
+    // Pre-fill form from URL parameters and auto-verify
+    (function prefillFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('serverSeed')) document.getElementById('serverSeed').value = params.get('serverSeed');
+      if (params.has('playerSeeds')) document.getElementById('playerSeeds').value = params.get('playerSeeds');
+      if (params.has('serverSeedHash')) document.getElementById('serverSeedHash').value = params.get('serverSeedHash');
+      if (params.has('crashPoint')) document.getElementById('claimedCrash').value = params.get('crashPoint');
+      if (params.has('previousServerSeed')) document.getElementById('previousServerSeed').value = params.get('previousServerSeed');
+      if (params.has('terminalHash')) document.getElementById('terminalHash').value = params.get('terminalHash');
+
+      // Auto-verify if we have the required fields
+      if (params.get('serverSeed') && params.get('playerSeeds') && params.get('serverSeedHash') && params.get('crashPoint')) {
+        verifyCrashPoint();
+      }
+    })();
+
+  </script>
+
+</body>
+</html>
